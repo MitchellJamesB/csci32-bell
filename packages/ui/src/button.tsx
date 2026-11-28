@@ -12,6 +12,7 @@ interface ButtonProps {
   onClick?: () => void
   size?: Size
   variant?: Variant
+  type?: 'button' | 'submit' | 'reset'
 }
 
 export const Button = ({
@@ -21,6 +22,7 @@ export const Button = ({
   onClick,
   size = Size.MEDIUM,
   variant = Variant.PRIMARY,
+  type,
 }: ButtonProps) => {
   const sizeCssClasses = getSizeStyles(size)
 
@@ -31,12 +33,13 @@ export const Button = ({
   const commonCssClasses = getCommonStyles()
 
   const completedCssClasses = `${sizeCssClasses} ${variantBackgroundCssClasses} ${variantOutlineCssClasses} ${commonCssClasses} text-white ${className}`
+
   return href ? (
     <a href={href} className={completedCssClasses}>
       {children}
     </a>
   ) : (
-    <button className={completedCssClasses} onClick={onClick}>
+    <button className={completedCssClasses} onClick={onClick} type={type}>
       {children}
     </button>
   )
