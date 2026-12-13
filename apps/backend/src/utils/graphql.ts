@@ -1,14 +1,27 @@
 import { UserResolver } from '@/resolvers/UserResolver'
-import { buildSchema } from 'type-graphql'
+import { buildSchema, registerEnumType } from 'type-graphql'
+import { customAuthChecker } from '@/utils/authChecker'
+import { PrismaClient, PermissionName, RoleName } from 'csci32-database'
 import type { NonEmptyArray } from 'type-graphql'
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { PrismaClient } from 'CSCI32-Database'
+import type { FastifyInstance, FastifyReply, FastifyRequest, FastifyBaseLogger } from 'fastify'
 import { getBooleanEnvVar, getRequiredStringEnvVar } from '@/utils'
 import type { UserService } from '@/services/UserService'
 import mercurius from 'mercurius'
 import mercuriusLogging from 'mercurius-logging'
+
 const GRAPHQL_API_PATH = '/api/graphql'
 const GRAPHQL_DEPTH_LIMIT = 15
+
+// Register the enums with TypeGraphQL
+registerEnumType(PermissionName, {
+  name: 'PermissionName',
+  description: 'Enum representing valid permissions for authorization',
+})
+
+registerEnumType(RoleName, {
+  name: 'RoleName',
+  description: 'Enum representing valid roles for users',
+})
 
 const resolvers = [UserResolver] as NonEmptyArray<Function>
 
@@ -17,14 +30,19 @@ export interface Context {
   reply: FastifyReply
   userService: UserService
   prisma: PrismaClient
+  log: FastifyBaseLogger
 }
 
 export async function registerGraphQL(fastify: FastifyInstance) {
   const schema = await buildSchema({
     resolvers,
+    authChecker: customAuthChecker,
   })
+
   const graphiql = getBooleanEnvVar('ENABLE_GRAPHIQL', false)
+
   fastify.log.info(`GraphiQL is ${graphiql ? 'enabled' : 'disabled'}`)
+
   const options = {
     schema,
     cache: false,
@@ -32,11 +50,19 @@ export async function registerGraphQL(fastify: FastifyInstance) {
     graphiql,
     queryDepth: GRAPHQL_DEPTH_LIMIT,
     context: (request: FastifyRequest, reply: FastifyReply): Context => {
-      return { request, reply, userService: fastify.userService, prisma: fastify.prisma }
+      return {
+        request,
+        reply,
+        userService: fastify.userService,
+        prisma: fastify.prisma,
+        log: fastify.log,
+      }
     },
     allowBatchedQueries: false,
   }
+
   await fastify.register(mercurius, options)
+
   await fastify.register(mercuriusLogging, {
     prependAlias: true,
     logBody: true,

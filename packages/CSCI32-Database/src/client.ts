@@ -1,6 +1,9 @@
 import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
+export * from '../prisma/seeders/seedRoles.js'
+export * from '../prisma/seeders/seedPermissions.js'
+export * from '../prisma/seeders/seedUsers.js'
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined

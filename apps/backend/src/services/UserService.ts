@@ -1,4 +1,4 @@
-import { PrismaClient } from 'csci32-database'
+import { PrismaClient, BASIC_ROLE_ID } from 'csci32-database'
 import type { SignUpInput } from '@/resolvers/types/AuthTypes'
 import { hashPassword, signToken, comparePassword } from '@/utils/auth'
 
@@ -32,25 +32,40 @@ export class UserService {
     // 2) Hash the password
     const passwordHash = await hashPassword(password)
 
-    // 3) Create the new user
+    // 3) Create the new user with the Basic role
     const created = await this.prisma.user.create({
       data: {
         email,
         name: name ?? null,
         passwordHash,
+        role: { connect: { role_id: BASIC_ROLE_ID } },
       },
       select: {
         user_id: true,
         email: true,
         name: true,
+        role: {
+          select: {
+            name: true,
+            role_permissions: {
+              select: {
+                permission: {
+                  select: { name: true },
+                },
+              },
+            },
+          },
+        },
       },
     })
 
-    // 4) Generate a JWT
+    // 4) Generate a JWT with role and permissions
     const token = signToken({
       sub: created.user_id,
       email: created.email,
       name: created.name ?? undefined,
+      role: created.role?.name,
+      permissions: created.role?.role_permissions.map((p) => p.permission.name) ?? [],
     })
 
     return { user: created, token }
@@ -59,10 +74,27 @@ export class UserService {
   async authenticateUser(params: { email: string; password: string }) {
     const { email, password } = params
 
-    // 1) Look up by email (select the hash for verification)
+    // 1) Look up user, password hash, role and permissions
     const found = await this.prisma.user.findUnique({
       where: { email },
-      select: { user_id: true, email: true, name: true, passwordHash: true },
+      select: {
+        user_id: true,
+        email: true,
+        name: true,
+        passwordHash: true,
+        role: {
+          select: {
+            name: true,
+            role_permissions: {
+              select: {
+                permission: {
+                  select: { name: true },
+                },
+              },
+            },
+          },
+        },
+      },
     })
 
     // Prevent user enumeration — use a generic error
@@ -72,19 +104,23 @@ export class UserService {
 
     // 2) Compare provided password to stored hash
     const ok = await comparePassword(password, found.passwordHash)
+
     if (!ok) {
       throw new Error('Invalid email or password')
     }
 
-    // 3) Create a token
+    // 3) Create a token with role and permissions
     const token = signToken({
       sub: found.user_id,
       email: found.email,
       name: found.name ?? undefined,
+      role: found.role?.name,
+      permissions: found.role?.role_permissions.map((p) => p.permission.name) ?? [],
     })
 
     // 4) Return safe user shape (omit passwordHash)
     const { passwordHash, ...user } = found as any
+
     return { user, token }
   }
 }
