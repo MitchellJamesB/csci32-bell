@@ -17,13 +17,14 @@ enum PermissionName {
 }
 
 model User {
-  user_id       String    @id @default(cuid())
+  user_id       String   @id @default(cuid())
   name          String?
-  email         String?   @unique
+  email         String?  @unique
   emailVerified DateTime?
   passwordHash  String?
   role_id       String?
-  role          Role?     @relation(fields: [role_id], references: [role_id])
+  role          Role?    @relation(fields: [role_id], references: [role_id])
+  posts         Post[]
 }
 
 model Role {
@@ -46,6 +47,22 @@ model RolePermission {
   role       Role       @relation(fields: [role_id], references: [role_id])
   permission Permission @relation(fields: [permission_id], references: [permission_id])
 
-  @@id([role_id, permission_id]) // composite primary key
+  @@id([role_id, permission_id])
   @@unique([role_id, permission_id])
+}
+
+model Post {
+  id       String    @id @default(cuid())
+  title    String
+  body     String
+  authorId String
+  author   User      @relation(fields: [authorId], references: [user_id])
+  comments Comment[]
+}
+
+model Comment {
+  id     String @id @default(cuid())
+  body   String
+  postId String
+  post   Post   @relation(fields: [postId], references: [id])
 }
